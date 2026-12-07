@@ -1,76 +1,69 @@
 <?php
 session_start();
-error_reporting(0);
+
+$error = '';
 
 if (isset($_POST['clogin'])) {
-
-    $tuser = $_POST['tuser'];
-    $tpass = md5($_POST['tpass']);
-
     require_once 'config.php';
+
+    $tuser = trim($_POST['tuser'] ?? '');
+    $tpass = md5($_POST['tpass'] ?? '');
+
     $db = new Database();
 
-    $ada = $db->countWhere("users", [
-        'user' => $tuser,
-        'pass' => $tpass
+    // Cari pengguna berdasarkan username
+    $d = $db->get("users", [
+        'username' => $tuser
     ]);
 
-    if ($ada > 0) {
-
-        $d = $db->get("users", [
-            'user' => $tuser
-        ]);
+    // Verifikasi password MD5
+    if ($d && $d['password'] === $tpass) {
 
         $role = $d['role'];
 
-        // Simpan session login
-        session_regenerate_id(true);
+        if (in_array($role, ['admin', 'petugas'], true)) {
+            session_regenerate_id(true);
 
-        $_SESSION[$role] = true;
-        $_SESSION['id_user'] = $d['id_user'];
-        $_SESSION['user'] = $d['user'];
+            $_SESSION['id_user'] = $d['id_user'];
+            $_SESSION['nama'] = $d['nama'];
+            $_SESSION['username'] = $d['username'];
+            $_SESSION['role'] = $role;
 
-        // Arahkan sesuai role
-        if ($role == 'pemilik') {
+            if ($role === 'admin') {
+                header("Location: ./admin/");
+                exit;
+            }
 
-            header("Location: ./pemilik/");
-            exit;
-
-        } elseif ($role == 'karyawan') {
-
-            header("Location: ./karyawan1/");
-            exit;
-
+            if ($role === 'petugas') {
+                header("Location: ./petugas/");
+                exit;
+            }
         } else {
-
-            echo "<script>alert('Role pengguna tidak dikenali!');</script>";
+            $error = 'Role pengguna tidak dikenali!';
         }
 
     } else {
-
-        echo "<script>alert('Username atau Password salah!');</script>";
-
+        $error = 'Username atau password salah!';
     }
 }
 ?>
 
 <!doctype html>
-<html lang="en">
+<html lang="id">
 
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <title>Toko Mirasa Putra | Login</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>SIBDI | Login</title>
+
+    <meta name="theme-color" content="#354F45">
 
     <script>
         (() => {
             'use strict';
 
             const root = document.documentElement;
-
-            if (root.getAttribute('data-lte-color-mode') === 'off') {
-                return;
-            }
-
             const STORAGE_KEY = 'lte-theme';
             let stored = null;
 
@@ -85,64 +78,55 @@ if (isset($_POST['clogin'])) {
                 resolved = stored;
             } else if (authored === 'dark' || authored === 'light') {
                 resolved = authored;
-            } else if (globalThis.matchMedia('(prefers-color-scheme: dark)').matches) {
-                resolved = 'dark';
             }
 
             root.setAttribute('data-bs-theme', resolved);
             root.style.colorScheme = resolved;
-
-            if (resolved !== authored) {
-                root.setAttribute('data-lte-theme-resolved', '');
-            }
         })();
     </script>
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#007bff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)" />
-
-    <meta name="title" content="Toko Mirasa Putra | Login" />
-    <meta name="author" content="ColorlibHQ" />
-
-    <meta
-        name="description"
-        content="Toko Mirasa Putra Login Page"
-    />
-
-    <meta name="supported-color-schemes" content="light dark" />
-
-    <link rel="preload" href="./assest/css/adminlte.css" as="style" />
+    <link rel="preload" href="./assest/css/adminlte.css" as="style">
 
     <link
         rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.3.0/index.css"
-        crossorigin="anonymous"
-    />
+    >
 
     <link
         rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.16.0/styles/overlayscrollbars.min.css"
-        crossorigin="anonymous"
-    />
+    >
 
     <link
         rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
-        crossorigin="anonymous"
-    />
+    >
 
-    <link rel="stylesheet" href="./assest/css/adminlte.css" />
+    <link rel="stylesheet" href="./assest/css/adminlte.css">
 
     <style>
+        :root {
+            --sibdi-dark: #354F45;
+            --sibdi-main: #52796F;
+            --sibdi-light: #DDE5D8;
+            --sibdi-bg: #F7F7F2;
+        }
+
         body.login-page {
             position: relative;
             overflow-x: hidden;
             background:
-                radial-gradient(circle at 15% 20%, rgba(13, 110, 253, 0.22), transparent 42%),
-                radial-gradient(circle at 85% 75%, rgba(32, 201, 151, 0.16), transparent 45%),
-                var(--bs-tertiary-bg);
+                radial-gradient(
+                    circle at 15% 20%,
+                    rgba(82, 121, 111, 0.18),
+                    transparent 42%
+                ),
+                radial-gradient(
+                    circle at 85% 75%,
+                    rgba(221, 229, 216, 0.7),
+                    transparent 45%
+                ),
+                var(--sibdi-bg);
             animation: ambientShift 12s ease-in-out infinite alternate;
         }
 
@@ -168,30 +152,26 @@ if (isset($_POST['clogin'])) {
             z-index: 2;
         }
 
-        .TokoMirasaPutra-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            font-size: 0.75rem;
-            font-weight: 600;
-            letter-spacing: 0.04em;
-            padding: 0.3rem 0.75rem;
-            border-radius: 999px;
-            background: rgba(13, 110, 253, 0.14);
-            color: #4ea1ff;
-            border: 1px solid rgba(78, 161, 255, 0.25);
-            margin-bottom: 0.45rem;
-        }
-
         .login-logo a {
             text-decoration: none;
+            color: var(--sibdi-dark);
             letter-spacing: 0.04em;
         }
 
-        .card.TokoMirasaPutra-card {
+        .login-logo i {
+            color: var(--sibdi-main);
+        }
+
+        .sibdi-subtitle {
+            color: #718078;
+            font-size: 0.85rem;
+            letter-spacing: 0.04em;
+        }
+
+        .card.sibdi-card {
             border-radius: 1rem;
-            border: 1px solid rgba(128, 128, 128, 0.18);
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(82, 121, 111, 0.18);
+            box-shadow: 0 18px 40px rgba(40, 60, 50, 0.13);
             backdrop-filter: blur(8px);
         }
 
@@ -201,69 +181,48 @@ if (isset($_POST['clogin'])) {
         }
 
         .form-control:focus {
-            box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.22);
+            border-color: var(--sibdi-main);
+            box-shadow: 0 0 0 0.2rem rgba(82, 121, 111, 0.2);
         }
 
         .btn-masuk-anim {
+            background: var(--sibdi-dark);
+            border-color: var(--sibdi-dark);
+            color: #fff;
             transition: transform 0.18s ease, box-shadow 0.18s ease;
         }
 
         .btn-masuk-anim:hover {
+            background: var(--sibdi-main);
+            border-color: var(--sibdi-main);
+            color: #fff;
             transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(13, 110, 253, 0.35);
+            box-shadow: 0 6px 16px rgba(53, 79, 69, 0.25);
         }
 
         .btn-masuk-anim:active {
             transform: translateY(0);
         }
 
-        .login-menu-box {
-            margin-top: 1.3rem;
-            padding-top: 1.05rem;
-            border-top: 1px solid rgba(128, 128, 128, 0.2);
-            display: flex;
-            flex-direction: column;
-            gap: 0.55rem;
-        }
-
-        .login-menu-link {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0.6rem 0.85rem;
-            border-radius: 0.6rem;
-            text-decoration: none;
-            font-size: 0.875rem;
-            background: rgba(128, 128, 128, 0.08);
-            color: inherit;
-            transition: all 0.2s ease;
-        }
-
-        .login-menu-link .menu-arrow {
-            transition: transform 0.2s ease;
-        }
-
-        .login-menu-link:hover {
-            background: rgba(13, 110, 253, 0.16);
-            color: #4ea1ff;
-        }
-
-        .login-menu-link:hover .menu-arrow {
-            transform: translateX(4px);
-        }
-
-        .login-menu-link.register-link {
-            background: linear-gradient(
-                90deg,
-                rgba(13, 110, 253, 0.14),
-                rgba(32, 201, 151, 0.12)
-            );
-            border: 1px solid rgba(13, 110, 253, 0.22);
-            font-weight: 500;
-        }
-
         .btn-toggle-pass {
             cursor: pointer;
+        }
+
+        .login-box-msg {
+            color: #718078;
+        }
+
+        .sibdi-alert {
+            font-size: 0.9rem;
+            border-radius: 0.6rem;
+        }
+
+        [data-bs-theme="dark"] .login-logo a {
+            color: #DDE5D8;
+        }
+
+        [data-bs-theme="dark"] .sibdi-subtitle {
+            color: #adb9b1;
         }
     </style>
 </head>
@@ -282,41 +241,57 @@ if (isset($_POST['clogin'])) {
 
     <main class="login-box">
 
-        <div class="text-center mb-2">
+        <!-- Logo SIBDI -->
+        <div class="text-center mb-3">
+
             <h1 class="login-logo mb-0">
                 <a href="#">
-                    <b>Toko Mirasa Putra</b>
+                    <i class="bi bi-water"></i>
+                    <b>SIBDI</b>
                 </a>
             </h1>
+
+            <p class="sibdi-subtitle mb-0">
+                Sistem Informasi Budidaya Ikan
+            </p>
+
         </div>
 
-        <div class="card TokoMirasaPutra-card">
+        <div class="card sibdi-card">
 
             <div class="card-body login-card-body">
 
                 <p class="login-box-msg">
-                    Masukan Username dan Password
+                    Silakan masuk menggunakan akun Anda
                 </p>
+
+                <?php if ($error !== ''): ?>
+                    <div class="alert alert-danger sibdi-alert" role="alert">
+                        <i class="bi bi-exclamation-circle me-2"></i>
+                        <?= htmlspecialchars($error) ?>
+                    </div>
+                <?php endif; ?>
 
                 <form action="" method="post">
 
-                    <label class="visually-hidden" for="loginEmail">
+                    <label class="visually-hidden" for="loginUsername">
                         Username
                     </label>
 
                     <div class="input-group mb-3">
 
                         <input
-                            id="loginEmail"
+                            id="loginUsername"
                             type="text"
                             class="form-control"
                             placeholder="Username"
                             name="tuser"
+                            autocomplete="username"
                             required
-                        />
+                        >
 
                         <div class="input-group-text">
-                            <span class="bi bi-person-fill"></span>
+                            <i class="bi bi-person-fill"></i>
                         </div>
 
                     </div>
@@ -333,8 +308,9 @@ if (isset($_POST['clogin'])) {
                             class="form-control"
                             placeholder="Password"
                             name="tpass"
+                            autocomplete="current-password"
                             required
-                        />
+                        >
 
                         <button
                             type="button"
@@ -342,88 +318,41 @@ if (isset($_POST['clogin'])) {
                             id="togglePassword"
                             title="Tampilkan / Sembunyikan Password"
                         >
-                            <span
+                            <i
                                 class="bi bi-eye-slash-fill"
                                 id="togglePasswordIcon"
-                            ></span>
+                            ></i>
                         </button>
 
                         <div class="input-group-text">
-                            <span class="bi bi-lock-fill"></span>
+                            <i class="bi bi-lock-fill"></i>
                         </div>
 
                     </div>
 
-                    <div class="row align-items-center">
+                    <div class="d-grid">
 
-                        <div class="col-7">
-
-                            <div class="form-check">
-                                <input
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    value=""
-                                    id="flexCheckDefault"
-                                />
-
-                                <label
-                                    class="form-check-label"
-                                    for="flexCheckDefault"
-                                >
-                                    Ingat saya
-                                </label>
-                            </div>
-
-                        </div>
-
-                        <div class="col-5">
-
-                            <div class="d-grid gap-2">
-
-                                <input
-                                    type="submit"
-                                    class="btn btn-primary fw-semibold btn-masuk-anim"
-                                    name="clogin"
-                                    value="Masuk"
-                                >
-
-                            </div>
-
-                        </div>
+                        <button
+                            type="submit"
+                            class="btn btn-masuk-anim fw-semibold"
+                            name="clogin"
+                            value="1"
+                        >
+                            <i class="bi bi-box-arrow-in-right me-2"></i>
+                            Masuk
+                        </button>
 
                     </div>
 
                 </form>
 
-                <div class="login-menu-box">
-
-                    <a href="forgot-password.html" class="login-menu-link">
-
-                        <span>
-                            <i class="bi bi-key me-2"></i>
-                            Lupa Password
-                        </span>
-
-                        <i class="bi bi-chevron-right small menu-arrow"></i>
-
-                    </a>
-
-                    <a href="register.html" class="login-menu-link register-link">
-
-                        <span>
-                            <i class="bi bi-person-plus me-2"></i>
-                            Buat Akun Baru
-                        </span>
-
-                        <i class="bi bi-chevron-right small menu-arrow"></i>
-
-                    </a>
-
-                </div>
-
             </div>
 
         </div>
+
+        <p class="text-center mt-3 small text-secondary">
+            &copy; <?= date('Y') ?> SIBDI
+        </p>
 
     </main>
 
@@ -445,7 +374,6 @@ if (isset($_POST['clogin'])) {
                 : 'bi bi-eye-slash-fill';
 
         });
-
 
         // Ganti tema terang / gelap
         (() => {
@@ -491,17 +419,14 @@ if (isset($_POST['clogin'])) {
 
     <script
         src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.16.0/browser/overlayscrollbars.browser.es6.min.js"
-        crossorigin="anonymous"
     ></script>
 
     <script
         src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"
-        crossorigin="anonymous"
     ></script>
 
     <script
         src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.min.js"
-        crossorigin="anonymous"
     ></script>
 
     <script src="./assest/js/adminlte.js"></script>

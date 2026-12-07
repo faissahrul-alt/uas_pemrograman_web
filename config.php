@@ -1,3 +1,4 @@
+
 <?php
 
 class Database
@@ -7,7 +8,7 @@ class Database
     private $servername = "localhost";
     private $username = "root";
     private $password = "";
-    private $dbname = "mirasa_putra";
+    private $dbname = "budidaya_ikan";
     private $port = "3306";
 
     private $lastError = '';

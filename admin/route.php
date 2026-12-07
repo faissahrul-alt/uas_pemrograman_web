@@ -1,0 +1,72 @@
+<?php
+
+$p = $_GET['page'] ?? 'dashboard';
+
+switch ($p) {
+
+    case 'dashboard':
+        require_once __DIR__ . '/dasbord.php';
+        break;
+
+    case 'kolam':
+        require_once __DIR__ . '/datakolam.php';
+        break;
+    
+    case 'tambah-kolam':
+        require_once __DIR__ . '/tambah-kolam.php';
+        break;
+    
+    case 'edit-kolam':
+        require_once __DIR__ . '/edit-kolam.php';
+        break;
+
+    case 'jenis-ikan':
+        require_once __DIR__ . '/datajenisikan.php';
+        break;
+    
+    case 'tambah-jenis-ikan':
+        require_once __DIR__ . '/tambah-jenis-ikan.php';
+        break;
+        
+    case 'edit-jenis-ikan':
+        require_once __DIR__ . '/edit-jenis-ikan.php';
+        break;
+
+    case 'penebaran':
+        require_once __DIR__ . '/penebaran.php';
+        break;
+
+    case 'pakan':
+        require_once __DIR__ . '/datapakan.php';
+        break;
+
+    case 'pemberian-pakan':
+        require_once __DIR__ . '/pemberian_pakan.php';
+        break;
+
+    case 'kondisi-kolam':
+        require_once __DIR__ . '/kondisi_kolam.php';
+        break;
+
+    case 'kematian-ikan':
+        require_once __DIR__ . '/kematian_ikan.php';
+        break;
+
+    case 'panen':
+        require_once __DIR__ . '/panen.php';
+        break;
+
+    case 'laporan':
+        require_once __DIR__ . '/laporan.php';
+        break;
+
+    case 'pengguna':
+        require_once __DIR__ . '/pengguna.php';
+        break;
+
+    default:
+        require_once __DIR__ . '/dasbord.php';
+        break;
+}
+
+?>
