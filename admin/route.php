@@ -40,8 +40,16 @@ switch ($p) {
         require_once __DIR__ . '/datapakan.php';
         break;
 
+    case 'tambah-pakan':
+        require_once __DIR__ . '/tambah-pakan.php';
+        break;
+
+    case 'edit-pakan':
+        require_once __DIR__ . '/edit-pakan.php';
+        break;       
+
     case 'pemberian-pakan':
-        require_once __DIR__ . '/pemberian_pakan.php';
+        require_once __DIR__ . '/pemberianpakan.php';
         break;
 
     case 'kondisi-kolam':
