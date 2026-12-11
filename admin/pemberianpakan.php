@@ -2,298 +2,10 @@
 <?php
 
 // =====================================
-// AMBIL DATA EDIT
+// PROSES HAPUS DATA PEMBERIAN PAKAN
 // =====================================
-
-$idEdit = (int) ($_GET['edit'] ?? 0);
-$dataEdit = null;
-
-if ($idEdit > 0) {
-    $dataEdit = $db->get("pemberian_pakan", [
-        'id_pemberian' => $idEdit
-    ]);
-
-    if (!$dataEdit) {
-        echo "<script>
-            alert('Data pemberian pakan tidak ditemukan!');
-            window.location.href='./?page=pemberian-pakan';
-        </script>";
-        exit;
-    }
-}
-
-
-// =====================================
-// AMBIL DATA KOLOM DAN PAKAN
-// =====================================
-
-$kolamAktif = $db->sql("
-    SELECT id_kolam, nama_kolam
-    FROM kolam
-    WHERE status = 'aktif'
-    ORDER BY nama_kolam ASC
-");
-
-$daftarPakan = $db->show("pakan");
-
-if (!is_array($kolamAktif)) {
-    $kolamAktif = [];
-}
-
-if (!is_array($daftarPakan)) {
-    $daftarPakan = [];
-}
-
-
-// Jika sedang edit, kolam lama tetap ditampilkan
-// meskipun statusnya sudah nonaktif.
-if ($dataEdit) {
-    $idKolamEdit = (int) $dataEdit['id_kolam'];
-
-    $kolamPilihan = $db->sql("
-        SELECT id_kolam, nama_kolam
-        FROM kolam
-        WHERE status = 'aktif'
-        OR id_kolam = $idKolamEdit
-        ORDER BY nama_kolam ASC
-    ");
-} else {
-    $kolamPilihan = $kolamAktif;
-}
-
-
-// =====================================
-// PROSES SIMPAN DAN EDIT
-// =====================================
-
-if (isset($_POST['simpan'])) {
-
-    $idKolam = (int) ($_POST['id_kolam'] ?? 0);
-    $idPakan = (int) ($_POST['id_pakan'] ?? 0);
-    $tanggal = trim($_POST['tanggal_pemberian'] ?? '');
-    $jumlahPakan = (float) ($_POST['jumlah_pakan'] ?? 0);
-
-    $idUser = (int) ($_SESSION['id_user'] ?? 0);
-
-    // Validasi tanggal
-    $tanggalValid = DateTime::createFromFormat('Y-m-d', $tanggal);
-
-    if (
-        $idKolam <= 0 ||
-        $idPakan <= 0 ||
-        $jumlahPakan <= 0 ||
-        $idUser <= 0 ||
-        !$tanggalValid ||
-        $tanggalValid->format('Y-m-d') !== $tanggal
-    ) {
-        echo "<script>
-            alert('Semua data wajib diisi dengan benar!');
-            window.location.href='./?page=pemberian-pakan" . ($idEdit ? "&edit=$idEdit" : "") . "';
-        </script>";
-        exit;
-    }
-
-    // Pastikan kolam tersedia
-    $kolamDipilih = $db->get("kolam", [
-        'id_kolam' => $idKolam
-    ]);
-
-    if (
-        !$kolamDipilih ||
-        (
-            $kolamDipilih['status'] !== 'aktif' &&
-            (!$dataEdit || $idKolam !== (int) $dataEdit['id_kolam'])
-        )
-    ) {
-        echo "<script>
-            alert('Kolam tidak tersedia atau sudah nonaktif!');
-            window.location.href='./?page=pemberian-pakan" . ($idEdit ? "&edit=$idEdit" : "") . "';
-        </script>";
-        exit;
-    }
-
-    // Ambil data pakan yang dipilih
-    $pakanBaru = $db->get("pakan", [
-        'id_pakan' => $idPakan
-    ]);
-
-    if (!$pakanBaru) {
-        echo "<script>
-            alert('Data pakan tidak ditemukan!');
-            window.location.href='./?page=pemberian-pakan" . ($idEdit ? "&edit=$idEdit" : "") . "';
-        </script>";
-        exit;
-    }
-
-    // =====================================
-    // JIKA EDIT DATA
-    // =====================================
-
-    if ($dataEdit) {
-
-        $idPakanLama = (int) $dataEdit['id_pakan'];
-        $jumlahLama = (float) $dataEdit['jumlah_pakan'];
-
-        $pakanLama = $db->get("pakan", [
-            'id_pakan' => $idPakanLama
-        ]);
-
-        if (!$pakanLama) {
-            echo "<script>
-                alert('Data pakan sebelumnya tidak ditemukan!');
-                window.location.href='./?page=pemberian-pakan';
-            </script>";
-            exit;
-        }
-
-        // Stok lama dikembalikan terlebih dahulu.
-        // Jika pakannya sama, stok lama ikut diperhitungkan.
-        $stokTersedia = (float) $pakanBaru['stok'];
-
-        if ($idPakanLama === $idPakan) {
-            $stokTersedia += $jumlahLama;
-        }
-
-        if ($stokTersedia < $jumlahPakan) {
-            echo "<script>
-                alert('Stok pakan tidak mencukupi!');
-                window.location.href='./?page=pemberian-pakan&edit=$idEdit';
-            </script>";
-            exit;
-        }
-
-        try {
-
-            $db->beginTransaction();
-
-            // Kembalikan stok pakan sebelumnya
-            $stokLamaSekarang = (float) $pakanLama['stok'] + $jumlahLama;
-
-            $hasilLama = $db->save("pakan", [
-                'stok' => $stokLamaSekarang
-            ], [
-                'id_pakan' => $idPakanLama
-            ]);
-
-            if (!$hasilLama) {
-                throw new Exception("Gagal mengembalikan stok pakan lama.");
-            }
-
-            // Kurangi stok pakan yang baru dipilih
-            $stokBaruSekarang = (float) $pakanBaru['stok'];
-
-            if ($idPakanLama === $idPakan) {
-                $stokBaruSekarang += $jumlahLama;
-            }
-
-            $stokBaruSekarang -= $jumlahPakan;
-
-            $hasilStok = $db->save("pakan", [
-                'stok' => $stokBaruSekarang
-            ], [
-                'id_pakan' => $idPakan
-            ]);
-
-            if (!$hasilStok) {
-                throw new Exception("Gagal memperbarui stok pakan.");
-            }
-
-            // Update riwayat pemberian pakan
-            $hasilUpdate = $db->save("pemberian_pakan", [
-                'id_kolam' => $idKolam,
-                'id_pakan' => $idPakan,
-                'tanggal_pemberian' => $tanggal,
-                'jumlah_pakan' => $jumlahPakan
-            ], [
-                'id_pemberian' => $idEdit
-            ]);
-
-            if (!$hasilUpdate) {
-                throw new Exception("Gagal memperbarui data pemberian pakan.");
-            }
-
-            $db->commit();
-
-            echo "<script>
-                alert('Data pemberian pakan berhasil diperbarui!');
-                window.location.href='./?page=pemberian-pakan';
-            </script>";
-
-        } catch (Throwable $e) {
-
-            $db->rollBack();
-
-            echo "<script>
-                alert('Data gagal diperbarui! Silakan coba kembali.');
-                window.location.href='./?page=pemberian-pakan&edit=$idEdit';
-            </script>";
-        }
-
-        exit;
-    }
-
-
-    // =====================================
-    // JIKA TAMBAH DATA BARU
-    // =====================================
-
-    if ((float) $pakanBaru['stok'] < $jumlahPakan) {
-        echo "<script>
-            alert('Stok pakan tidak mencukupi!');
-            window.location.href='./?page=pemberian-pakan';
-        </script>";
-        exit;
-    }
-
-    try {
-
-        $db->beginTransaction();
-
-        // Kurangi stok pakan
-        $stokSekarang = (float) $pakanBaru['stok'] - $jumlahPakan;
-
-        $hasilStok = $db->save("pakan", [
-            'stok' => $stokSekarang
-        ], [
-            'id_pakan' => $idPakan
-        ]);
-
-        if (!$hasilStok) {
-            throw new Exception("Gagal mengurangi stok pakan.");
-        }
-
-        // Simpan pemberian pakan
-        $hasilInsert = $db->insert("pemberian_pakan", [
-            'id_kolam' => $idKolam,
-            'id_pakan' => $idPakan,
-            'id_user' => $idUser,
-            'tanggal_pemberian' => $tanggal,
-            'jumlah_pakan' => $jumlahPakan
-        ]);
-
-        if (!$hasilInsert) {
-            throw new Exception("Gagal menyimpan pemberian pakan.");
-        }
-
-        $db->commit();
-
-        echo "<script>
-            alert('Pemberian pakan berhasil disimpan!');
-            window.location.href='./?page=pemberian-pakan';
-        </script>";
-
-    } catch (Throwable $e) {
-
-        $db->rollBack();
-
-        echo "<script>
-            alert('Pemberian pakan gagal disimpan! Silakan coba kembali.');
-            window.location.href='./?page=pemberian-pakan';
-        </script>";
-    }
-
-    exit;
-}
+// Belum menggunakan fitur hapus agar stok tidak berubah
+// tanpa proses pengembalian stok.
 
 
 // =====================================
@@ -340,9 +52,9 @@ $totalKolamDigunakan = count($totalKolam);
 
     <!-- JUDUL -->
     <div class="row mb-4">
-        <div class="col-12">
+        <div class="col-md-12">
             <h3 class="fw-bold mb-1">Pemberian Pakan</h3>
-            <p class="text-secondary">
+            <p class="text-secondary mb-0">
                 Kelola pemberian pakan untuk setiap kolam budidaya ikan.
             </p>
         </div>
@@ -400,132 +112,29 @@ $totalKolamDigunakan = count($totalKolam);
     </div>
 
 
-    <!-- FORM PEMBERIAN PAKAN -->
-    <div class="card shadow-sm mb-4">
+    <!-- PENCARIAN DAN TAMBAH -->
+    <div class="row mb-3 align-items-center">
 
-        <div class="card-header">
-            <h3 class="card-title fw-bold">
-                <i class="bi bi-<?= $dataEdit ? 'pencil-square' : 'plus-circle' ?> text-primary me-2"></i>
-                <?= $dataEdit ? 'Edit Pemberian Pakan' : 'Form Pemberian Pakan' ?>
-            </h3>
+        <div class="col-md-5">
+            <input
+                type="text"
+                id="cariPemberian"
+                class="form-control"
+                placeholder="Cari kolam, pakan, atau petugas..."
+            >
         </div>
 
-        <form method="POST" action="./?page=pemberian-pakan<?= $dataEdit ? '&edit=' . $idEdit : '' ?>">
-
-            <div class="card-body">
-
-                <div class="row">
-
-                    <!-- KOLOM -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label fw-semibold">
-                            Pilih Kolam
-                        </label>
-
-                        <select name="id_kolam" class="form-select" required>
-                            <option value="">-- Pilih Kolam --</option>
-
-                            <?php foreach ($kolamPilihan as $k): ?>
-                                <option
-                                    value="<?= $k['id_kolam'] ?>"
-                                    <?= ($dataEdit && (int) $dataEdit['id_kolam'] === (int) $k['id_kolam']) ? 'selected' : '' ?>
-                                >
-                                    <?= htmlspecialchars($k['nama_kolam']) ?>
-                                </option>
-                            <?php endforeach; ?>
-
-                        </select>
-                    </div>
-
-
-                    <!-- PAKAN -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label fw-semibold">
-                            Pilih Pakan
-                        </label>
-
-                        <select name="id_pakan" class="form-select" required>
-                            <option value="">-- Pilih Pakan --</option>
-
-                            <?php foreach ($daftarPakan as $p): ?>
-                                <option
-                                    value="<?= $p['id_pakan'] ?>"
-                                    <?= ($dataEdit && (int) $dataEdit['id_pakan'] === (int) $p['id_pakan']) ? 'selected' : '' ?>
-                                >
-                                    <?= htmlspecialchars($p['nama_pakan']) ?>
-                                    (Stok: <?= number_format((float) $p['stok'], 2, ',', '.') ?>
-                                    <?= htmlspecialchars($p['satuan']) ?>)
-                                </option>
-                            <?php endforeach; ?>
-
-                        </select>
-                    </div>
-
-
-                    <!-- TANGGAL -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label fw-semibold">
-                            Tanggal Pemberian
-                        </label>
-
-                        <input
-                            type="date"
-                            name="tanggal_pemberian"
-                            class="form-control"
-                            value="<?= htmlspecialchars($dataEdit['tanggal_pemberian'] ?? date('Y-m-d')) ?>"
-                            required
-                        >
-                    </div>
-
-
-                    <!-- JUMLAH -->
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label fw-semibold">
-                            Jumlah Pakan
-                        </label>
-
-                        <input
-                            type="number"
-                            name="jumlah_pakan"
-                            class="form-control"
-                            min="0.01"
-                            step="0.01"
-                            value="<?= htmlspecialchars($dataEdit['jumlah_pakan'] ?? '') ?>"
-                            placeholder="Masukkan jumlah pakan"
-                            required
-                        >
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <!-- TOMBOL -->
-            <div class="card-footer d-flex justify-content-end gap-2">
-
-                <?php if ($dataEdit): ?>
-
-                    <a href="./?page=pemberian-pakan" class="btn btn-secondary">
-                        <i class="bi bi-x-circle me-1"></i>
-                        Batal Edit
-                    </a>
-
-                <?php endif; ?>
-
-                <button type="submit" name="simpan" class="btn btn-success">
-                    <i class="bi bi-save me-1"></i>
-                    <?= $dataEdit ? 'Simpan Perubahan' : 'Simpan Pemberian' ?>
-                </button>
-
-            </div>
-
-        </form>
+        <div class="col-md-7 text-md-end mt-2 mt-md-0">
+            <a href="./?page=tambah-pemberian-pakan" class="btn btn-success">
+                <i class="bi bi-plus-circle me-1"></i>
+                Tambah Pemberian Pakan
+            </a>
+        </div>
 
     </div>
 
 
-    <!-- RIWAYAT PEMBERIAN PAKAN -->
+    <!-- TABEL RIWAYAT -->
     <div class="card shadow-sm">
 
         <div class="card-header">
@@ -537,22 +146,9 @@ $totalKolamDigunakan = count($totalKolam);
 
         <div class="card-body">
 
-            <!-- PENCARIAN -->
-            <div class="row mb-3">
-                <div class="col-md-4">
-                    <input
-                        type="text"
-                        id="cariPemberian"
-                        class="form-control"
-                        placeholder="Cari kolam, pakan, atau petugas..."
-                    >
-                </div>
-            </div>
-
-
             <div class="table-responsive">
 
-                <table class="table table-bordered table-hover align-middle">
+                <table class="table table-hover table-striped align-middle">
 
                     <thead class="table-light">
                         <tr>
@@ -600,15 +196,13 @@ $totalKolamDigunakan = count($totalKolam);
                                     </td>
 
                                     <td class="text-center">
-
                                         <a
-                                            href="./?page=pemberian-pakan&edit=<?= $r['id_pemberian'] ?>"
+                                            href="./?page=edit-pemberian-pakan&id=<?= (int) $r['id_pemberian'] ?>"
                                             class="btn btn-sm btn-warning"
                                             title="Edit"
                                         >
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
-
                                     </td>
 
                                 </tr>
@@ -617,7 +211,7 @@ $totalKolamDigunakan = count($totalKolam);
 
                         <?php else: ?>
 
-                            <tr id="tidakAdaData">
+                            <tr>
                                 <td colspan="7" class="text-center text-secondary py-4">
                                     Belum ada data pemberian pakan.
                                 </td>
@@ -644,15 +238,11 @@ $totalKolamDigunakan = count($totalKolam);
 </div>
 
 
-<!-- =====================================
-     JAVASCRIPT PENCARIAN
-===================================== -->
-
+<!-- JAVASCRIPT PENCARIAN -->
 <script>
 document.getElementById('cariPemberian').addEventListener('keyup', function () {
 
     let keyword = this.value.toLowerCase();
-
     let baris = document.querySelectorAll('.baris-pemberian');
     let ditemukan = 0;
 

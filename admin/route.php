@@ -51,9 +51,23 @@ switch ($p) {
     case 'pemberian-pakan':
         require_once __DIR__ . '/pemberianpakan.php';
         break;
+    case 'tambah-pemberian-pakan':
+        require_once __DIR__ . '/tambah-pemberianpakan.php';
+        break;
+    case 'edit-pemberian-pakan':
+        require_once __DIR__ . '/edit-pemberianpakan.php';
+        break;    
+    
+        case 'kondisi-kolam':
+        require_once __DIR__ . '/kondisikolam.php';
+        break;
+    
+    case 'tambah-kondisi-kolam':
+        require_once __DIR__. '/tambah-kondisikolam.php';
+        break;
 
-    case 'kondisi-kolam':
-        require_once __DIR__ . '/kondisi_kolam.php';
+    case 'edit-kondisi-kolam':
+        require_once __DIR__. '/edit-kondisikolam.php';
         break;
 
     case 'kematian-ikan':
