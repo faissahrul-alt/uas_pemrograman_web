@@ -102,7 +102,7 @@ foreach ($kolam as $data) {
     <!-- JUDUL -->
     <div class="row mb-4">
         <div class="col-12">
-            <h3 class="fw-bold mb-1">Data Kolam</h3>
+            <h3 class="fw-bold mb-1">Manajemen Budidaya Ikan</h3>
             <p class="text-secondary">
                 Kelola data kolam untuk kegiatan budidaya ikan.
             </p>

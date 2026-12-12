@@ -53,7 +53,7 @@ $totalKolamDigunakan = count($totalKolam);
     <!-- JUDUL -->
     <div class="row mb-4">
         <div class="col-md-12">
-            <h3 class="fw-bold mb-1">Pemberian Pakan</h3>
+            <h3 class="fw-bold mb-1">Manajemen Budidaya Ikan</h3>
             <p class="text-secondary mb-0">
                 Kelola pemberian pakan untuk setiap kolam budidaya ikan.
             </p>

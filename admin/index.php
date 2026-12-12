@@ -13,11 +13,11 @@ date_default_timezone_set("Asia/Jakarta");
 require_once __DIR__ . '/../config.php';
 $db = new Database();
 
-// Data pengguna
+// Data admin
 $idUser = $_SESSION['id_user'] ?? 0;
 $dataAdmin = $db->get('users', ['id_user' => $idUser]);
 
-$namaAdmin = $dataAdmin['nama'] ?? 'Administrator';
+$namaAdmin = $dataAdmin['name'] ?? 'Administrator';
 $usernameAdmin = $dataAdmin['username'] ?? 'admin';
 
 // Halaman aktif
@@ -33,8 +33,8 @@ $menus = [
         'icon' => 'bi-water'
     ],
     'jenis-ikan' => [
-      'label' => 'Jenis Ikan',
-      'icon' => 'fa-solid fa-fish'
+        'label' => 'Jenis Ikan',
+        'icon' => 'fa-solid fa-fish'
     ],
     'penebaran' => [
         'label' => 'Penebaran Bibit',
@@ -53,7 +53,7 @@ $menus = [
         'icon' => 'bi-droplet-half'
     ],
     'kematian-ikan' => [
-        'label' => 'Kematian Ikan',
+        'label' => 'Data Kematian Ikan',
         'icon' => 'bi-activity'
     ],
     'panen' => [
@@ -61,11 +61,11 @@ $menus = [
         'icon' => 'bi-box2-heart'
     ],
     'laporan' => [
-        'label' => 'Laporan Budidaya',
+        'label' => 'Laporan Bulanan SIBDI',
         'icon' => 'bi-file-earmark-bar-graph'
     ],
-    'pengguna' => [
-        'label' => 'Data Petugas',
+    'petugas' => [
+        'label' => 'Data Petugas SIBDI',
         'icon' => 'bi-people'
     ]
 ];
@@ -74,7 +74,14 @@ if (!isset($menus[$page])) {
     $page = 'dashboard';
 }
 
+// Judul berdasarkan menu
 $judulHalaman = $menus[$page]['label'];
+
+// Judul khusus untuk konten dashboard
+$judulKonten = $page === 'dashboard'
+    ? 'Selamat Datang, Administrator!'
+    : $judulHalaman;
+
 ?>
 
 <!doctype html>
@@ -94,8 +101,10 @@ $judulHalaman = $menus[$page]['label'];
 
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
     <!-- AdminLTE -->
     <link rel="stylesheet" href="../assest/css/adminlte.css">
 
@@ -293,7 +302,7 @@ $judulHalaman = $menus[$page]['label'];
                     </a>
                 </li>
 
-               <li class="nav-item d-none d-md-block">
+                <li class="nav-item d-none d-md-block">
                     <a href="./" class="nav-link" style="font-size: 22px; font-weight: 700; letter-spacing: 1px;">
                         SIBDI
                     </a>
@@ -375,7 +384,6 @@ $judulHalaman = $menus[$page]['label'];
         </div>
     </aside>
 
-    
     <!-- KONTEN -->
     <main class="app-main">
 
@@ -385,7 +393,7 @@ $judulHalaman = $menus[$page]['label'];
                 <div class="row">
                     <div class="col-sm-6">
                         <h3 class="mb-0">
-                            <?= htmlspecialchars($judulHalaman) ?>
+                            <?= htmlspecialchars($judulKonten) ?>
                         </h3>
                     </div>
 

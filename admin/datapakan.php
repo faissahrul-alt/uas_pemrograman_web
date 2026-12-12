@@ -54,9 +54,21 @@ if (!is_array($pakan)) {
 
 $totalPakan = count($pakan);
 $totalStok = 0;
+$totalMasih = 0;
+$totalHabis = 0;
 
 foreach ($pakan as $data) {
-    $totalStok += (float)($data['stok'] ?? 0);
+
+    $stok = (float)($data['stok'] ?? 0);
+
+    $totalStok += $stok;
+
+    if ($stok > 0) {
+        $totalMasih++;
+    } else {
+        $totalHabis++;
+    }
+
 }
 
 ?>
@@ -68,7 +80,7 @@ foreach ($pakan as $data) {
 
         <div class="col-12">
 
-            <h3 class="fw-bold mb-1">Data Pakan</h3>
+            <h3 class="fw-bold mb-1">Manajemen Budidaya Ikan</h3>
 
             <p class="text-secondary">
                 Kelola informasi dan persediaan pakan ikan.
@@ -123,6 +135,56 @@ foreach ($pakan as $data) {
 
                     <span class="info-box-number">
                         <?= number_format($totalStok, 2, ',', '.') ?>
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-lg-4 col-md-6 col-12">
+
+            <div class="info-box shadow-sm">
+
+                <span class="info-box-icon text-bg-info">
+                    <i class="bi bi-check-circle"></i>
+                </span>
+
+                <div class="info-box-content">
+
+                    <span class="info-box-text">
+                        Stok Masih
+                    </span>
+
+                    <span class="info-box-number">
+                        <?= number_format($totalMasih) ?>
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-lg-4 col-md-6 col-12">
+
+            <div class="info-box shadow-sm">
+
+                <span class="info-box-icon text-bg-danger">
+                    <i class="bi bi-box-seam"></i>
+                </span>
+
+                <div class="info-box-content">
+
+                    <span class="info-box-text">
+                        Pakan Habis
+                    </span>
+
+                    <span class="info-box-number">
+                        <?= number_format($totalHabis) ?>
                     </span>
 
                 </div>
@@ -193,6 +255,7 @@ foreach ($pakan as $data) {
                             <th>Jenis Pakan</th>
                             <th>Stok</th>
                             <th>Satuan</th>
+                            <th>Status</th>
                             <th>Keterangan</th>
                             <th class="text-center">Aksi</th>
 
@@ -209,6 +272,11 @@ foreach ($pakan as $data) {
 
                             <?php foreach ($pakan as $data): ?>
 
+                                <?php
+                                    $stok = (float)($data['stok'] ?? 0);
+                                    $status = $stok > 0 ? 'Stok Masih' : 'Habis';
+                                ?>
+
                                 <tr class="baris-pakan">
 
                                     <td><?= $no++ ?></td>
@@ -222,11 +290,29 @@ foreach ($pakan as $data) {
                                     </td>
 
                                     <td>
-                                        <?= number_format((float)$data['stok'], 2, ',', '.') ?>
+                                        <?= number_format($stok, 2, ',', '.') ?>
                                     </td>
 
                                     <td>
                                         <?= htmlspecialchars($data['satuan'] ?? '-') ?>
+                                    </td>
+
+                                    <td>
+
+                                        <?php if ($stok > 0): ?>
+
+                                            <span class="badge text-bg-success">
+                                                Stok Masih
+                                            </span>
+
+                                        <?php else: ?>
+
+                                            <span class="badge text-bg-danger">
+                                                Habis
+                                            </span>
+
+                                        <?php endif; ?>
+
                                     </td>
 
                                     <td>
@@ -286,10 +372,8 @@ foreach ($pakan as $data) {
 
                             <tr>
 
-                                <td colspan="7" class="text-center text-secondary py-4">
-
+                                <td colspan="8" class="text-center text-secondary py-4">
                                     Belum ada data pakan.
-
                                 </td>
 
                             </tr>
@@ -299,10 +383,8 @@ foreach ($pakan as $data) {
 
                         <tr id="tidakDitemukan" style="display:none;">
 
-                            <td colspan="7" class="text-center text-secondary py-4">
-
+                            <td colspan="8" class="text-center text-secondary py-4">
                                 Data pakan tidak ditemukan.
-
                             </td>
 
                         </tr>

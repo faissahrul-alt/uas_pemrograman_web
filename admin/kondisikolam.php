@@ -52,7 +52,7 @@ foreach ($kondisiKolam as $data) {
 
         <div class="col-12">
 
-            <h3 class="fw-bold mb-1">Kondisi Kolam</h3>
+            <h3 class="fw-bold mb-1">Manajemen Budidaya Ikan</h3>
 
             <p class="text-secondary">
                 Kelola informasi dan riwayat kondisi kolam budidaya ikan.

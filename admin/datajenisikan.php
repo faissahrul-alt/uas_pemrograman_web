@@ -47,7 +47,7 @@ $totalJenisIkan = count($jenisIkan);
     <!-- JUDUL -->
     <div class="row mb-4">
         <div class="col-12">
-            <h3 class="fw-bold mb-1">Data Jenis Ikan</h3>
+            <h3 class="fw-bold mb-1">Manajemen Budidaya Ikan</h3>
             <p class="text-secondary">
                 Kelola informasi jenis ikan yang dibudidayakan.
             </p>
