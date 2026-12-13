@@ -2,7 +2,56 @@
 <?php
 
 // =====================================
-// MENGAMBIL DATA PENEBARAN AKTIF
+// SINKRONISASI STATUS PENEBARAN
+// =====================================
+
+// Memeriksa penebaran aktif yang ikannya sudah habis
+$cekPenebaran = $db->sql("
+    SELECT
+        p.id_penebaran,
+        p.jumlah_bibit,
+
+        COALESCE((
+            SELECT SUM(pa.jumlah_panen)
+            FROM panen pa
+            WHERE pa.id_penebaran = p.id_penebaran
+        ), 0) AS total_panen,
+
+        COALESCE((
+            SELECT SUM(m.jumlah_mati)
+            FROM kematian_kolam m
+            WHERE m.id_penebaran = p.id_penebaran
+        ), 0) AS total_mati
+
+    FROM penebaran p
+    WHERE p.status_penebaran = 'aktif'
+");
+
+if (is_array($cekPenebaran)) {
+
+    foreach ($cekPenebaran as $data) {
+
+        $totalKeluar =
+            (int)$data['total_panen'] +
+            (int)$data['total_mati'];
+
+        if ($totalKeluar >= (int)$data['jumlah_bibit']) {
+
+            $db->save(
+                "penebaran",
+                ['status_penebaran' => 'selesai'],
+                ['id_penebaran' => (int)$data['id_penebaran']]
+            );
+
+        }
+
+    }
+
+}
+
+
+// =====================================
+// MENGAMBIL PENEBARAN YANG MASIH ADA IKAN
 // =====================================
 
 $penebaran = $db->sql("
@@ -12,13 +61,54 @@ $penebaran = $db->sql("
         p.jumlah_bibit,
         p.tanggal_tebar,
         k.nama_kolam,
-        j.nama_ikan
+        j.nama_ikan,
+
+        (
+            p.jumlah_bibit
+
+            - COALESCE((
+                SELECT SUM(pa.jumlah_panen)
+                FROM panen pa
+                WHERE pa.id_penebaran = p.id_penebaran
+            ), 0)
+
+            - COALESCE((
+                SELECT SUM(m.jumlah_mati)
+                FROM kematian_kolam m
+                WHERE m.id_penebaran = p.id_penebaran
+            ), 0)
+
+        ) AS jumlah_tersisa
+
     FROM penebaran p
-    JOIN kolam k ON p.id_kolam = k.id_kolam
-    JOIN jenis_ikan j ON p.id_jenis = j.id_jenis
+
+    INNER JOIN kolam k
+        ON p.id_kolam = k.id_kolam
+
+    INNER JOIN jenis_ikan j
+        ON p.id_jenis = j.id_jenis
+
     WHERE
         p.status_penebaran = 'aktif'
         AND k.status = 'aktif'
+
+        AND (
+            p.jumlah_bibit
+
+            - COALESCE((
+                SELECT SUM(pa.jumlah_panen)
+                FROM panen pa
+                WHERE pa.id_penebaran = p.id_penebaran
+            ), 0)
+
+            - COALESCE((
+                SELECT SUM(m.jumlah_mati)
+                FROM kematian_kolam m
+                WHERE m.id_penebaran = p.id_penebaran
+            ), 0)
+
+        ) > 0
+
     ORDER BY p.tanggal_tebar DESC
 ");
 
@@ -28,7 +118,7 @@ if (!is_array($penebaran)) {
 
 
 // =====================================
-// PROSES TAMBAH DATA KEMATIAN IKAN
+// PROSES TAMBAH KEMATIAN IKAN
 // =====================================
 
 if (isset($_POST['simpan'])) {
@@ -39,30 +129,36 @@ if (isset($_POST['simpan'])) {
     $keterangan = trim($_POST['keterangan'] ?? '');
     $idUser = (int)($_SESSION['id_user'] ?? 0);
 
+    // Validasi tanggal
+    $tanggalValid = false;
 
-    // =====================================
-    // VALIDASI DATA
-    // =====================================
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
 
-    $dataPenebaran = null;
+        $bagianTanggal = explode('-', $tanggal);
 
-    if ($idPenebaran > 0) {
-        $dataPenebaran = $db->get("penebaran", [
-            'id_penebaran' => $idPenebaran
-        ]);
+        $tanggalValid = checkdate(
+            (int)$bagianTanggal[1],
+            (int)$bagianTanggal[2],
+            (int)$bagianTanggal[0]
+        );
+
     }
 
+
+    // =====================================
+    // VALIDASI INPUT
+    // =====================================
+
     if (
-        !$dataPenebaran ||
-        $dataPenebaran['status_penebaran'] !== 'aktif' ||
-        $tanggal == '' ||
+        $idPenebaran <= 0 ||
+        !$tanggalValid ||
         $jumlahMati <= 0 ||
         $keterangan == '' ||
         $idUser <= 0
     ) {
 
         echo "<script>
-            alert('Data tidak valid atau penebaran sudah selesai!');
+            alert('Data kematian ikan tidak valid!');
             window.location.href='./?page=tambah-kematian-ikan';
         </script>";
 
@@ -71,38 +167,168 @@ if (isset($_POST['simpan'])) {
 
 
     // =====================================
-    // MENYIMPAN DATA
+    // PROSES SIMPAN DENGAN TRANSAKSI
     // =====================================
 
-    $hasil = $db->insert("kematian_kolam", [
+    try {
 
-        'id_kolam' => (int)$dataPenebaran['id_kolam'],
-        'id_penebaran' => $idPenebaran,
-        'id_user' => $idUser,
-        'tanggal' => $tanggal,
-        'jumlah_mati' => $jumlahMati,
-        'keterangan' => $keterangan
-
-    ]);
+        $db->beginTransaction();
 
 
-    if ($hasil) {
+        // Ambil data penebaran
+        $dataPenebaran = $db->get("penebaran", [
+            'id_penebaran' => $idPenebaran
+        ]);
+
+        if (
+            !$dataPenebaran ||
+            $dataPenebaran['status_penebaran'] !== 'aktif'
+        ) {
+            throw new Exception(
+                "Penebaran tidak ditemukan atau sudah selesai!"
+            );
+        }
+
+
+        // Pastikan kolam masih aktif
+        $dataKolam = $db->get("kolam", [
+            'id_kolam' => (int)$dataPenebaran['id_kolam'],
+            'status' => 'aktif'
+        ]);
+
+        if (!$dataKolam) {
+            throw new Exception(
+                "Kolam sudah tidak aktif!"
+            );
+        }
+
+
+        // =====================================
+        // HITUNG SISA IKAN TERBARU
+        // =====================================
+
+        $rekap = $db->sql("
+            SELECT
+
+                p.jumlah_bibit,
+
+                COALESCE((
+                    SELECT SUM(pa.jumlah_panen)
+                    FROM panen pa
+                    WHERE pa.id_penebaran = p.id_penebaran
+                ), 0) AS total_panen,
+
+                COALESCE((
+                    SELECT SUM(m.jumlah_mati)
+                    FROM kematian_kolam m
+                    WHERE m.id_penebaran = p.id_penebaran
+                ), 0) AS total_mati
+
+            FROM penebaran p
+
+            WHERE p.id_penebaran = $idPenebaran
+        ");
+
+        if (empty($rekap)) {
+            throw new Exception(
+                "Data penebaran tidak ditemukan!"
+            );
+        }
+
+
+        $jumlahBibit = (int)$rekap[0]['jumlah_bibit'];
+        $totalPanen = (int)$rekap[0]['total_panen'];
+        $totalMatiLama = (int)$rekap[0]['total_mati'];
+
+        $sisaIkan = $jumlahBibit - $totalPanen - $totalMatiLama;
+
+
+        // =====================================
+        // CEK JUMLAH KEMATIAN
+        // =====================================
+
+        if ($sisaIkan <= 0) {
+            throw new Exception(
+                "Ikan pada penebaran ini sudah habis!"
+            );
+        }
+
+        if ($jumlahMati > $sisaIkan) {
+            throw new Exception(
+                "Jumlah ikan mati melebihi sisa ikan! Sisa ikan saat ini: "
+                . number_format($sisaIkan) . " ekor."
+            );
+        }
+
+
+        // =====================================
+        // SIMPAN DATA KEMATIAN
+        // =====================================
+
+        $hasil = $db->insert("kematian_kolam", [
+
+            'id_kolam' => (int)$dataPenebaran['id_kolam'],
+            'id_penebaran' => $idPenebaran,
+            'id_user' => $idUser,
+            'tanggal' => $tanggal,
+            'jumlah_mati' => $jumlahMati,
+            'keterangan' => $keterangan
+
+        ]);
+
+        if (!$hasil) {
+            throw new Exception(
+                "Gagal menyimpan data kematian ikan!"
+            );
+        }
+
+
+        // =====================================
+        // HITUNG ULANG SISA IKAN
+        // =====================================
+
+        $totalKeluar = $totalPanen + $totalMatiLama + $jumlahMati;
+
+        $statusBaru = ($totalKeluar >= $jumlahBibit)
+            ? 'selesai'
+            : 'aktif';
+
+
+        // =====================================
+        // UPDATE STATUS PENEBARAN
+        // =====================================
+
+        $db->save(
+            "penebaran",
+            ['status_penebaran' => $statusBaru],
+            ['id_penebaran' => $idPenebaran]
+        );
+
+
+        $db->commit();
+
 
         echo "<script>
             alert('Data kematian ikan berhasil ditambahkan!');
             window.location.href='./?page=kematian-ikan';
         </script>";
 
-    } else {
+        exit;
+
+
+    } catch (Exception $e) {
+
+        $db->rollBack();
 
         echo "<script>
-            alert('Data kematian ikan gagal ditambahkan!');
+            alert(" . json_encode($e->getMessage()) . ");
             window.location.href='./?page=tambah-kematian-ikan';
         </script>";
 
+        exit;
+
     }
 
-    exit;
 }
 
 ?>
@@ -144,7 +370,7 @@ if (isset($_POST['simpan'])) {
 
                     <div class="card-body">
 
-                        <!-- PENEBARAN -->
+                        <!-- PILIH PENEBARAN -->
                         <div class="mb-3">
 
                             <label class="form-label fw-semibold">
@@ -155,6 +381,7 @@ if (isset($_POST['simpan'])) {
                                 name="id_penebaran"
                                 class="form-select"
                                 required
+                                <?= empty($penebaran) ? 'disabled' : '' ?>
                             >
 
                                 <option value="">
@@ -168,7 +395,10 @@ if (isset($_POST['simpan'])) {
                                         <?= htmlspecialchars($data['nama_kolam']) ?>
                                         -
                                         <?= htmlspecialchars($data['nama_ikan']) ?>
-                                        (<?= number_format((int)$data['jumlah_bibit']) ?> ekor)
+
+                                        (Sisa:
+                                        <?= number_format((int)$data['jumlah_tersisa']) ?>
+                                        ekor)
 
                                     </option>
 
@@ -177,9 +407,17 @@ if (isset($_POST['simpan'])) {
                             </select>
 
                             <?php if (empty($penebaran)): ?>
+
                                 <small class="text-danger">
-                                    Tidak ada penebaran aktif yang tersedia.
+                                    Tidak ada penebaran yang masih memiliki ikan tersisa.
                                 </small>
+
+                            <?php else: ?>
+
+                                <small class="text-secondary">
+                                    Hanya penebaran yang masih memiliki ikan tersisa yang ditampilkan.
+                                </small>
+
                             <?php endif; ?>
 
                         </div>

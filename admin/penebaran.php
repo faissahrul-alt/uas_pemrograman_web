@@ -1,6 +1,4 @@
-
 <?php
-
 // =====================================
 // MENGAMBIL RIWAYAT PENEBARAN
 // =====================================
@@ -17,10 +15,10 @@ $penebaran = $db->sql("
     LEFT JOIN users u ON p.id_user = u.id_user
     ORDER BY p.tanggal_tebar DESC, p.id_penebaran DESC
 ");
-
 if (!is_array($penebaran)) {
     $penebaran = [];
 }
+
 
 
 // =====================================

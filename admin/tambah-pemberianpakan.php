@@ -2,16 +2,72 @@
 <?php
 
 // =====================================
-// AMBIL DATA KOLOM AKTIF
+// SELESAIKAN PENEBARAN YANG IKANNYA HABIS
+// =====================================
+
+$db->sql("
+    UPDATE penebaran pe
+    SET status_penebaran = 'selesai'
+    WHERE pe.status_penebaran = 'aktif'
+    AND (
+        pe.jumlah_bibit
+
+        - COALESCE((
+            SELECT SUM(pa.jumlah_panen)
+            FROM panen pa
+            WHERE pa.id_penebaran = pe.id_penebaran
+        ), 0)
+
+        - COALESCE((
+            SELECT SUM(kk.jumlah_mati)
+            FROM kematian_kolam kk
+            WHERE kk.id_penebaran = pe.id_penebaran
+        ), 0)
+
+    ) <= 0
+");
+
+
+// =====================================
+// AMBIL KOLOM YANG MASIH ADA IKANNYA
 // =====================================
 
 $kolam = $db->sql("
-    SELECT
-        id_kolam,
-        nama_kolam
-    FROM kolam
-    WHERE status = 'aktif'
-    ORDER BY nama_kolam ASC
+    SELECT DISTINCT
+        k.id_kolam,
+        k.nama_kolam
+
+    FROM kolam k
+
+    WHERE k.status = 'aktif'
+
+    AND EXISTS (
+
+        SELECT 1
+        FROM penebaran pe
+
+        WHERE pe.id_kolam = k.id_kolam
+        AND pe.status_penebaran = 'aktif'
+
+        AND (
+            pe.jumlah_bibit
+
+            - COALESCE((
+                SELECT SUM(pa.jumlah_panen)
+                FROM panen pa
+                WHERE pa.id_penebaran = pe.id_penebaran
+            ), 0)
+
+            - COALESCE((
+                SELECT SUM(kk.jumlah_mati)
+                FROM kematian_kolam kk
+                WHERE kk.id_penebaran = pe.id_penebaran
+            ), 0)
+
+        ) > 0
+    )
+
+    ORDER BY k.nama_kolam ASC
 ");
 
 
@@ -79,25 +135,6 @@ if (isset($_POST['simpan'])) {
 
 
     // =====================================
-    // CEK KOLOM
-    // =====================================
-
-    $dataKolam = $db->get("kolam", [
-        'id_kolam' => $idKolam
-    ]);
-
-    if (!$dataKolam || $dataKolam['status'] !== 'aktif') {
-
-        echo "<script>
-            alert('Kolam tidak tersedia atau sudah nonaktif!');
-            window.location.href='./?page=tambah-pemberian-pakan';
-        </script>";
-
-        exit;
-    }
-
-
-    // =====================================
     // PROSES TRANSAKSI
     // =====================================
 
@@ -107,12 +144,68 @@ if (isset($_POST['simpan'])) {
 
 
         // =====================================
-        // CEK ULANG STOK PAKAN
+        // CEK KOLOM DAN SISA IKAN
+        // =====================================
+
+        $dataPenebaran = $db->sql("
+            SELECT
+                pe.id_penebaran,
+                pe.id_kolam,
+                pe.jumlah_bibit,
+
+                (
+                    pe.jumlah_bibit
+
+                    - COALESCE((
+                        SELECT SUM(pa.jumlah_panen)
+                        FROM panen pa
+                        WHERE pa.id_penebaran = pe.id_penebaran
+                    ), 0)
+
+                    - COALESCE((
+                        SELECT SUM(kk.jumlah_mati)
+                        FROM kematian_kolam kk
+                        WHERE kk.id_penebaran = pe.id_penebaran
+                    ), 0)
+
+                ) AS sisa_ikan
+
+            FROM penebaran pe
+
+            INNER JOIN kolam k
+                ON k.id_kolam = pe.id_kolam
+
+            WHERE pe.id_kolam = $idKolam
+            AND pe.status_penebaran = 'aktif'
+            AND k.status = 'aktif'
+
+            HAVING sisa_ikan > 0
+
+            ORDER BY pe.id_penebaran DESC
+
+            LIMIT 1
+        ");
+
+
+        if (
+            !is_array($dataPenebaran) ||
+            empty($dataPenebaran)
+        ) {
+
+            throw new Exception(
+                "Kolam tidak memiliki ikan tersisa atau penebarannya sudah selesai."
+            );
+        }
+
+
+        // =====================================
+        // CEK PAKAN
         // =====================================
 
         $dataPakan = $db->get("pakan", [
             'id_pakan' => $idPakan
         ]);
+
 
         if (!$dataPakan) {
             throw new Exception("Data pakan tidak ditemukan.");
@@ -122,13 +215,10 @@ if (isset($_POST['simpan'])) {
         $stokSekarang = (float)$dataPakan['stok'];
 
 
-        // =====================================
-        // CEK STOK TERSEDIA
-        // =====================================
-
         if ($stokSekarang <= 0) {
-            throw new Exception("Pakan sudah habis dan tidak bisa digunakan.");
+            throw new Exception("Stok pakan sudah habis.");
         }
+
 
         if ($jumlah > $stokSekarang) {
             throw new Exception("Stok pakan tidak mencukupi.");
@@ -136,7 +226,7 @@ if (isset($_POST['simpan'])) {
 
 
         // =====================================
-        // HITUNG SISA STOK
+        // HITUNG SISA STOK PAKAN
         // =====================================
 
         $sisaStok = $stokSekarang - $jumlah;
@@ -257,7 +347,8 @@ if (isset($_POST['simpan'])) {
                 <?php if (empty($kolam)): ?>
 
                     <div class="alert alert-warning">
-                        Belum ada kolam aktif. Aktifkan kolam terlebih dahulu.
+                        Tidak ada kolam yang memiliki ikan tersisa.
+                        Lakukan penebaran ikan terlebih dahulu atau periksa data panen dan kematian.
                     </div>
 
                 <?php endif; ?>
@@ -286,6 +377,7 @@ if (isset($_POST['simpan'])) {
                             name="id_kolam"
                             class="form-select"
                             required
+                            <?= empty($kolam) ? 'disabled' : '' ?>
                         >
 
                             <option value="">
@@ -318,6 +410,7 @@ if (isset($_POST['simpan'])) {
                             name="id_pakan"
                             class="form-select"
                             required
+                            <?= empty($pakan) ? 'disabled' : '' ?>
                         >
 
                             <option value="">

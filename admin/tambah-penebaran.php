@@ -21,7 +21,6 @@ $kolam = $db->sql("
 
     ORDER BY k.nama_kolam ASC
 ");
-
 $jenisIkan = $db->show("jenis_ikan");
 
 if (!is_array($kolam)) {

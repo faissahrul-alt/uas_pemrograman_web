@@ -30,7 +30,7 @@ if (!is_array($daftarKolam)) {
 // MEMBUAT KONDISI FILTER SQL
 // =====================================
 
-$buatFilter = function ($kolomTanggal) use (
+$buatFilter = function ($kolomTanggal, $kolomIdKolam) use (
     $tanggalAwal,
     $tanggalAkhir,
     $idKolam
@@ -47,7 +47,7 @@ $buatFilter = function ($kolomTanggal) use (
     }
 
     if ($idKolam > 0) {
-        $where .= " AND id_kolam = $idKolam ";
+        $where .= " AND $kolomIdKolam = $idKolam ";
     }
 
     return $where;
@@ -68,7 +68,7 @@ $penebaran = $db->sql("
     LEFT JOIN kolam k ON p.id_kolam = k.id_kolam
     LEFT JOIN jenis_ikan j ON p.id_jenis = j.id_jenis
     LEFT JOIN users u ON p.id_user = u.id_user
-    " . $buatFilter('p.tanggal_tebar') . "
+    " . $buatFilter('p.tanggal_tebar', 'p.id_kolam') . "
     ORDER BY p.tanggal_tebar DESC
 ");
 
@@ -91,7 +91,7 @@ $pemberianPakan = $db->sql("
     LEFT JOIN kolam k ON pp.id_kolam = k.id_kolam
     LEFT JOIN pakan p ON pp.id_pakan = p.id_pakan
     LEFT JOIN users u ON pp.id_user = u.id_user
-    " . $buatFilter('pp.tanggal_pemberian') . "
+    " . $buatFilter('pp.tanggal_pemberian', 'pp.id_kolam') . "
     ORDER BY pp.tanggal_pemberian DESC
 ");
 
@@ -112,7 +112,7 @@ $kondisiKolam = $db->sql("
     FROM kondisi_kolam kk
     LEFT JOIN kolam k ON kk.id_kolam = k.id_kolam
     LEFT JOIN users u ON kk.id_user = u.id_user
-    " . $buatFilter('kk.tanggal') . "
+    " . $buatFilter('kk.tanggal', 'kk.id_kolam') . "
     ORDER BY kk.tanggal DESC
 ");
 
@@ -133,7 +133,7 @@ $kematian = $db->sql("
     FROM kematian_kolam km
     LEFT JOIN kolam k ON km.id_kolam = k.id_kolam
     LEFT JOIN users u ON km.id_user = u.id_user
-    " . $buatFilter('km.tanggal') . "
+    " . $buatFilter('km.tanggal', 'km.id_kolam') . "
     ORDER BY km.tanggal DESC
 ");
 
@@ -154,7 +154,7 @@ $panen = $db->sql("
     FROM panen p
     LEFT JOIN kolam k ON p.id_kolam = k.id_kolam
     LEFT JOIN users u ON p.id_user = u.id_user
-    " . $buatFilter('p.tanggal_panen') . "
+    " . $buatFilter('p.tanggal_panen', 'p.id_kolam') . "
     ORDER BY p.tanggal_panen DESC
 ");
 
@@ -173,11 +173,13 @@ foreach ($penebaran as $data) {
     $totalBibit += (int)($data['jumlah_bibit'] ?? 0);
 }
 
+
 $totalPakan = 0;
 
 foreach ($pemberianPakan as $data) {
     $totalPakan += (float)($data['jumlah_pakan'] ?? 0);
 }
+
 
 $totalKematian = 0;
 
@@ -185,11 +187,15 @@ foreach ($kematian as $data) {
     $totalKematian += (int)($data['jumlah_mati'] ?? 0);
 }
 
+
 $totalBeratPanen = 0;
+$totalJumlahPanen = 0;
 
 foreach ($panen as $data) {
     $totalBeratPanen += (float)($data['total_berat'] ?? 0);
+    $totalJumlahPanen += (int)($data['jumlah_panen'] ?? 0);
 }
+
 
 $totalKondisi = count($kondisiKolam);
 
@@ -200,7 +206,7 @@ $totalKondisi = count($kondisiKolam);
     <!-- JUDUL -->
     <div class="row mb-4">
         <div class="col-12">
-            <h3 class="fw-bold mb-1">Laporan Budidaya Ikan </h3>
+            <h3 class="fw-bold mb-1">Laporan Budidaya Ikan</h3>
             <p class="text-secondary">
                 Laporan seluruh aktivitas budidaya ikan.
             </p>
@@ -307,9 +313,10 @@ $totalKondisi = count($kondisiKolam);
 
 
     <!-- RINGKASAN -->
-    <div class="row">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-5">
 
-        <div class="col-lg-3 col-md-6 col-12">
+        <!-- TOTAL BIBIT -->
+        <div class="col">
             <div class="info-box shadow-sm">
                 <span class="info-box-icon text-bg-primary">
                     <i class="fa-solid fa-fish"></i>
@@ -324,7 +331,9 @@ $totalKondisi = count($kondisiKolam);
             </div>
         </div>
 
-        <div class="col-lg-3 col-md-6 col-12">
+
+        <!-- TOTAL PAKAN -->
+        <div class="col">
             <div class="info-box shadow-sm">
                 <span class="info-box-icon text-bg-success">
                     <i class="bi bi-basket"></i>
@@ -339,7 +348,9 @@ $totalKondisi = count($kondisiKolam);
             </div>
         </div>
 
-        <div class="col-lg-3 col-md-6 col-12">
+
+        <!-- TOTAL KEMATIAN -->
+        <div class="col">
             <div class="info-box shadow-sm">
                 <span class="info-box-icon text-bg-danger">
                     <i class="bi bi-graph-down-arrow"></i>
@@ -354,7 +365,9 @@ $totalKondisi = count($kondisiKolam);
             </div>
         </div>
 
-        <div class="col-lg-3 col-md-6 col-12">
+
+        <!-- TOTAL BERAT PANEN -->
+        <div class="col">
             <div class="info-box shadow-sm">
                 <span class="info-box-icon text-bg-warning">
                     <i class="bi bi-box-seam"></i>
@@ -364,6 +377,23 @@ $totalKondisi = count($kondisiKolam);
                     <span class="info-box-text">Total Berat Panen</span>
                     <span class="info-box-number">
                         <?= number_format($totalBeratPanen, 2, ',', '.') ?> kg
+                    </span>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- TOTAL JUMLAH IKAN PANEN -->
+        <div class="col">
+            <div class="info-box shadow-sm">
+                <span class="info-box-icon text-bg-info">
+                    <i class="fa-solid fa-fish"></i>
+                </span>
+
+                <div class="info-box-content">
+                    <span class="info-box-text">Total Ikan Dipanen</span>
+                    <span class="info-box-number">
+                        <?= number_format($totalJumlahPanen) ?> ekor
                     </span>
                 </div>
             </div>
@@ -640,6 +670,7 @@ $totalKondisi = count($kondisiKolam);
                         <th>No</th>
                         <th>Tanggal</th>
                         <th>Kolam</th>
+                        <th>Jumlah Ikan Dipanen</th>
                         <th>Total Berat</th>
                         <th>Keterangan</th>
                         <th>Petugas</th>
@@ -656,13 +687,30 @@ $totalKondisi = count($kondisiKolam);
 
                         <tr>
                             <td><?= $no++ ?></td>
-                            <td><?= htmlspecialchars($data['tanggal_panen']) ?></td>
-                            <td><?= htmlspecialchars($data['nama_kolam'] ?? '-') ?></td>
+
+                            <td>
+                                <?= htmlspecialchars($data['tanggal_panen']) ?>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($data['nama_kolam'] ?? '-') ?>
+                            </td>
+
+                            <td>
+                                <?= number_format((int)($data['jumlah_panen'] ?? 0)) ?> ekor
+                            </td>
+
                             <td>
                                 <?= number_format((float)$data['total_berat'], 2, ',', '.') ?> kg
                             </td>
-                            <td><?= htmlspecialchars($data['keterangan'] ?? '-') ?></td>
-                            <td><?= htmlspecialchars($data['nama_petugas'] ?? '-') ?></td>
+
+                            <td>
+                                <?= htmlspecialchars($data['keterangan'] ?? '-') ?>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($data['nama_petugas'] ?? '-') ?>
+                            </td>
                         </tr>
 
                     <?php endforeach; ?>
@@ -670,7 +718,7 @@ $totalKondisi = count($kondisiKolam);
                 <?php else: ?>
 
                     <tr>
-                        <td colspan="6" class="text-center text-secondary py-4">
+                        <td colspan="7" class="text-center text-secondary py-4">
                             Tidak ada data panen.
                         </td>
                     </tr>
