@@ -243,13 +243,13 @@ if (isset($_POST['clogin'])) {
 
         <!-- Logo SIBDI -->
         <div class="text-center mb-3">
-
-            <h1 class="login-logo mb-0">
-                <a href="#">
-                    <i class="bi bi-water"></i>
-                    <b>SIBDI</b>
-                </a>
-            </h1>
+            <div class="login-logo mb-0">
+            <a href="#">
+                <img src="assest/img/SIBDI.png"
+                    alt="Logo SIBDI"
+                    style="height: 70px; width: auto;">
+            </a>
+        </div>
 
             <p class="sibdi-subtitle mb-0">
                 Sistem Informasi Budidaya Ikan

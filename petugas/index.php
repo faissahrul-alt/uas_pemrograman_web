@@ -372,12 +372,13 @@ $judulKonten = $page === 'dashboard'
 
         <div class="sidebar-brand">
             <a href="./" class="brand-link">
+                <a href="./" class="brand-link">
+                    <img src="../assest/img/SIBDI.png"
+                        alt="Logo SIBDI"
+                        class="brand-image"
+                        style="width: 35px; height: 35px; object-fit: contain;">
 
-                <span class="brand-logo">
-                    <i class="bi bi-water"></i>
-                </span>
-
-                <span class="brand-text">SIBDI</span>
+                <span class="brand-text fw-bold">SIBDI</span>
 
             </a>
         </div>
